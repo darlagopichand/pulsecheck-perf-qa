@@ -49,15 +49,20 @@ flowchart LR
 
 ---
 
-## Local Verification & Measured Results
+## Measured Official `k6` Results (`0 → 10 → 25 VUs`, 25s)
 
-Single-request local verification (`mock-api/server.js`, Node.js `v24.12.0`):
-- `GET /products?category=electronics&page=1&limit=5`:
-  - **Baseline (`X-Cache: BYPASS`):** `33.75 ms` / `29.04 ms`
-  - **Optimized Cold (`X-Cache: MISS`):** `0.32 ms`
-  - **Optimized Warm (`X-Cache: HIT`):** `0.13 ms`
+Executed on Ubuntu CI with official Grafana `k6` (run [`52937999092`](https://github.com/darlagopichand/pulsecheck-perf-qa/actions/runs/52937999092)):
 
-Official `k6` load test metrics (from GitHub Actions CI) will be populated here immediately after the first deployed CI run completes. See full analysis in [BENCHMARK_REPORT.md](./BENCHMARK_REPORT.md).
+| Metric | Baseline (Unoptimized) | Optimized (Indexed + Cached) | Delta |
+| --- | :---: | :---: | :---: |
+| **p50 (Median) Latency** | `18.37 ms` | **`0.26 ms`** | **`-98.6%`** |
+| **p95 Latency** | `26.13 ms` | **`0.84 ms`** | **`-96.8%`** |
+| **p99 Latency** | `26.64 ms` | **`1.43 ms`** | **`-94.6%`** |
+| **Throughput (RPS)** | `415.9 req/s` | **`890.1 req/s`** | **`+114.0%`** |
+| **Total Requests** | `10,424` | **`22,272`** | **`+113.7%`** |
+| **Error Rate / Checks** | `0.00%` / `100%` | **`0.00%` / `100%`** | PASS |
+
+See full bottleneck breakdown in [BENCHMARK_REPORT.md](./BENCHMARK_REPORT.md) and the live dashboard at **https://darlagopichand.github.io/pulsecheck-perf-qa/**.
 
 ---
 
