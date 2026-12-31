@@ -1,0 +1,97 @@
+name: PulseCheck k6 Performance Benchmark & Live Dashboard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: Run k6 Baseline vs Optimized Benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Prepare results directory
+        run: mkdir -p results
+
+      - name: Run Baseline Mode Benchmark (Unoptimized)
+        run: |
+          PERF_MODE=baseline PORT=3000 node mock-api/server.js > results/baseline-api.log 2>&1 &
+          API_PID=$!
+          for i in $(seq 1 20); do
+            curl -sf http://127.0.0.1:3000/health > /dev/null && break
+            sleep 0.5
+          done
+          PERF_MODE=baseline k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" --summary-export=results/baseline-load.json tests/load.js
+          kill $API_PID || true
+
+      - name: Run Optimized Mode Benchmarks (Indexed + Cached)
+        run: |
+          PERF_MODE=optimized PORT=3000 node mock-api/server.js > results/optimized-api.log 2>&1 &
+          API_PID=$!
+          for i in $(seq 1 20); do
+            curl -sf http://127.0.0.1:3000/health > /dev/null && break
+            sleep 0.5
+          done
+          k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" --summary-export=results/smoke.json tests/smoke.js
+          PERF_MODE=optimized k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" --summary-export=results/optimized-load.json tests/load.js
+          kill $API_PID || true
+
+      - name: Generate static HTML comparison dashboard
+        run: node scripts/generate-report.js
+
+      - name: Upload benchmark artifacts (JSON + HTML)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulsecheck-benchmark-report
+          path: |
+            dist/
+            results/
+          retention-days: 14
+
+      - name: Setup Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+
+  deploy-pages:
+    name: Deploy Live Benchmark Dashboard to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: benchmark
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

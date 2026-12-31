@@ -1,0 +1,16 @@
+{
+  "name": "pulsecheck-perf-qa",
+  "version": "1.0.0",
+  "description": "PulseCheck: Performance & Load Testing Benchmark Suite using k6, a self-contained Node.js mock REST API (baseline vs optimized), automated HTML comparison dashboards, and GitHub Actions CI/CD.",
+  "private": true,
+  "scripts": {
+    "api:baseline": "node -e \"process.env.PERF_MODE='baseline'; require('./mock-api/server.js')\"",
+    "api:optimized": "node -e \"process.env.PERF_MODE='optimized'; require('./mock-api/server.js')\"",
+    "report:build": "node scripts/generate-report.js",
+    "test:smoke": "k6 run tests/smoke.js",
+    "test:load:baseline": "k6 run --summary-export=results/baseline-load.json tests/load.js",
+    "test:load:optimized": "k6 run --summary-export=results/optimized-load.json tests/load.js",
+    "test:stress": "k6 run --summary-export=results/stress.json tests/stress.js",
+    "test:spike": "k6 run --summary-export=results/spike.json tests/spike.js"
+  }
+}
